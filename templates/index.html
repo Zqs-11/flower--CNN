@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CNN 卷积池化可视化展示</title>
+    <!-- 引入 Bootstrap 样式美化页面 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; height: 100vh; overflow: hidden; }
+        .container-fluid { height: 100vh; }
+        .sidebar { background: #343a40; color: white; height: 100vh; padding: 20px; overflow-y: auto; border-right: 2px solid #495057;}
+        .main-content { height: 100vh; display: flex; align-items: center; justify-content: center; background: #e9ecef; padding: 20px;}
+        .layer-btn { width: 100%; margin-bottom: 10px; text-align: left; padding: 15px; border-radius: 8px; transition: all 0.2s;}
+        .layer-btn:hover { transform: translateX(5px); }
+        .layer-btn.active { background-color: #0d6efd; color: white; border-color: #0d6efd; box-shadow: 0 4px 6px rgba(13, 110, 253, 0.3);}
+
+        /* 适配单图展示 */
+        .display-box-single { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; max-width: 90%;}
+        .display-img-single { max-width: 100%; max-height: 65vh; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);}
+
+        /* 适配全部展示 */
+        .display-box-all { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; width: 95%;}
+        .grid-img { width: 100%; height: auto; border-radius: 6px; border: 1px solid #eee;}
+        .grid-card { transition: transform 0.2s; }
+        .grid-card:hover { transform: scale(1.02); }
+
+        .section-title { color: #adb5bd; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; margin-top: 20px; margin-bottom: 15px; border-bottom: 1px solid #495057; padding-bottom: 10px;}
+    </style>
+</head>
+<body>
+    <div class="container-fluid p-0">
+        <div class="row g-0">
+            <!-- 左侧控制栏 -->
+            <div class="col-md-3 sidebar">
+                <h3 class="mb-4 text-center border-bottom pb-3 border-secondary">🧠 CNN 可视化</h3>
+
+                <div class="section-title">原图参考</div>
+                <div class="text-center mb-4">
+                    <img src="data:image/png;base64,{{ original_image }}" class="img-fluid rounded" style="max-height: 150px; border: 2px solid #495057;">
+                </div>
+
+                <div class="section-title">🌊 卷积层 (Feature Maps)</div>
+                <div id="conv-buttons">
+                    <button class="btn btn-outline-light layer-btn active" onclick="loadImage('conv', 0)">卷积通道 1</button>
+                    <button class="btn btn-outline-light layer-btn" onclick="loadImage('conv', 1)">卷积通道 2</button>
+                    <button class="btn btn-outline-light layer-btn" onclick="loadImage('conv', 2)">卷积通道 3</button>
+                    <button class="btn btn-outline-light layer-btn" onclick="loadImage('conv', 3)">卷积通道 4</button>
+                </div>
+
+                <div class="section-title">📉 池化层 (Max Pooling)</div>
+                <div id="pool-buttons">
+                    <button class="btn btn-outline-light layer-btn" onclick="loadImage('pool', 0)">池化通道 1</button>
+                    <button class="btn btn-outline-light layer-btn" onclick="loadImage('pool', 1)">池化通道 2</button>
+                    <button class="btn btn-outline-light layer-btn" onclick="loadImage('pool', 2)">池化通道 3</button>
+                    <button class="btn btn-outline-light layer-btn" onclick="loadImage('pool', 3)">池化通道 4</button>
+                </div>
+
+                <!-- 新增的全景按钮 -->
+                <div class="section-title mt-4">⚡ 全局视图</div>
+                <button class="btn btn-warning w-100 fw-bold layer-btn" style="background-color: #ffc107; color: #212529;" onclick="showAllImages()">
+                    🖼️ 展示全部 (4 卷积 + 4 池化)
+                </button>
+            </div>
+
+            <!-- 右侧展示区 -->
+            <div class="col-md-9 main-content">
+                <!-- 初始默认显示单图模式 -->
+                <div class="display-box-single" id="display-container">
+                    <h4 class="mb-3 text-muted" id="current-title">当前展示: 卷积层 通道 1</h4>
+                    <img id="feature-image" src="" class="display-img-single" alt="特征图">
+                    <p class="mt-3 text-muted small">* 点击左侧按钮切换展示不同的特征提取与池化效果</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. 初始化加载默认图片 ---
+        document.addEventListener("DOMContentLoaded", function() {
+            loadImage('conv', 0);
+        });
+
+        // --- 2. 加载单个特征图 ---
+        function loadImage(layer, index) {
+            // 清除所有按钮的选中状态
+            document.querySelectorAll('.layer-btn').forEach(btn => btn.classList.remove('active'));
+            // 给当前点击的按钮添加选中状态
+            event.target.classList.add('active');
+
+            let layerName = layer === 'conv' ? '卷积' : '池化';
+            document.getElementById('current-title').innerText = `当前展示: ${layerName}层 通道 ${index + 1}`;
+
+            // 重置为单图展示的 HTML 结构
+            let container = document.getElementById('display-container');
+            container.className = 'display-box-single';
+            container.innerHTML = `
+                <h4 class="mb-3 text-muted" id="current-title">当前展示: ${layerName}层 通道 ${index + 1}</h4>
+                <img id="feature-image" src="" class="display-img-single" alt="特征图">
+                <p class="mt-3 text-muted small">* 点击左侧按钮切换展示不同的特征提取与池化效果</p>
+            `;
+
+            // 向后端发送请求获取单张图
+            fetch('/get_layer_image', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ layer: layer, index: index })
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('feature-image').src = `data:image/png;base64,${data.image}`;
+            })
+            .catch(error => console.error('Error:', error));
+        }
+
+        // --- 3. 展示全部图片 (网格化) ---
+        function showAllImages() {
+            // 清除所有按钮的高亮
+            document.querySelectorAll('.layer-btn').forEach(btn => btn.classList.remove('active'));
+
+            // 向后端请求所有图片
+            fetch('/get_all_images', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            })
+            .then(response => response.json())
+            .then(data => {
+                let convImages = data.conv;
+                let poolImages = data.pool;
+
+                // 生成网格布局 HTML
+                let container = document.getElementById('display-container');
+                container.className = 'display-box-all'; // 换用宽版容器样式
+
+                let htmlContent = `
+                    <h4 class="mb-3 text-muted">全景视图: 卷积与池化对比</h4>
+                    <div class="row g-3">
+                        <div class="col-12 text-start text-primary fw-bold border-bottom pb-2 mb-2">⬇ 卷积层特征 (尺寸 224x224)</div>
+                `;
+
+                // 生成4张卷积图
+                for(let i=0; i<4; i++) {
+                    htmlContent += `
+                        <div class="col-3">
+                            <div class="card grid-card p-2 border-0 shadow-sm h-100">
+                                <img src="data:image/png;base64,${convImages[i]}" class="grid-img" alt="Conv ${i+1}">
+                                <div class="text-center small text-muted mt-2 fw-bold">通道 ${i+1}</div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                htmlContent += `
+                        <div class="col-12 mt-3 text-start text-success fw-bold border-bottom pb-2 mb-2">⬇ 最大池化层 (尺寸 112x112, 关键特征被压缩保留)</div>
+                `;
+
+                // 生成4张池化图
+                for(let i=0; i<4; i++) {
+                    htmlContent += `
+                        <div class="col-3">
+                            <div class="card grid-card p-2 border-0 shadow-sm h-100">
+                                <img src="data:image/png;base64,${poolImages[i]}" class="grid-img" alt="Pool ${i+1}">
+                                <div class="text-center small text-muted mt-2 fw-bold">通道 ${i+1}</div>
+                            </div>
+                        </div>
+                    `;
+                }
+                htmlContent += `</div>`; // 结束 row
+
+                // 更新右侧页面
+                container.innerHTML = htmlContent;
+            })
+            .catch(error => console.error('Error:', error));
+        }
+    </script>
+</body>
+</html>
